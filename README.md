@@ -1,5 +1,10 @@
 # rMAPI
 
+This is a fork of [ddvk/rmapi](https://github.com/ddvk/rmapi). `main` is
+upstream's `master` plus the `page-list` branch, and is what the releases here
+are built from. `page-list` adds `put --content-only --page-list=<file.content>`,
+which replaces a document's page list in the same sync as its PDF.
+
 because the upstream project was archived, I'll keep maintaining it here
 
 [![Actions Status](https://github.com/ddvk/rmapi/workflows/Go/badge.svg)](https://github.com/ddvk/rmapi/actions)
