@@ -414,20 +414,40 @@ func (ctx *ApiCtx) UploadDocument(parentId string, sourceDocPath string, notify 
 // identified by docId with the local file given by sourceDocPath. Metadata and annotations
 // remain untouched.
 func (ctx *ApiCtx) ReplaceDocumentFile(docId, sourceDocPath string, notify bool) error {
-	return ctx.ReplaceDocumentFiles(docId, []string{sourceDocPath}, notify)
+	return ctx.ReplaceDocumentFiles(docId, []string{sourceDocPath}, "", notify)
 }
 
 // ReplaceDocumentFiles replaces files of an existing document in one sync, each
 // matched to the document's file with the same extension. Replacing the PDF and
 // the .content together keeps the page list in step with the PDF, so a device
 // never sees one without the other.
-func (ctx *ApiCtx) ReplaceDocumentFiles(docId string, sourceDocPaths []string, notify bool) error {
+//
+// baseContentPath, if set, is the .content the new one was made from. The
+// replace fails if the document's .content is no longer that file.
+func (ctx *ApiCtx) ReplaceDocumentFiles(docId string, sourceDocPaths []string, baseContentPath string, notify bool) error {
+	var baseHash string
+	if baseContentPath != "" {
+		hash, _, err := FileHashAndSize(baseContentPath)
+		if err != nil {
+			return err
+		}
+		baseHash = hex.EncodeToString(hash)
+	}
 	return Sync(ctx.blobStorage, ctx.hashTree, func(t *HashTree) error {
 		doc, err := t.FindDoc(docId)
 		if err != nil {
 			return err
 		}
 
+		// Entries change only once every source file has uploaded, so a missing or
+		// failed file leaves the local tree as it was. A later failure, in the
+		// document index or root upload, does not.
+		type replacement struct {
+			entry *Entry
+			hash  string
+			size  int64
+		}
+		var replacements []replacement
 		for _, sourceDocPath := range sourceDocPaths {
 			_, ext := util.DocPathToName(sourceDocPath)
 			var fileEntry *Entry
@@ -439,6 +459,10 @@ func (ctx *ApiCtx) ReplaceDocumentFiles(docId string, sourceDocPaths []string, n
 			}
 			if fileEntry == nil {
 				return fmt.Errorf("document does not contain .%s", ext)
+			}
+			// Sync runs this again after a conflict, so it also catches a change made during the upload.
+			if ext == "content" && baseHash != "" && fileEntry.Hash != baseHash {
+				return errors.New("the document's page list has changed since the base file was downloaded")
 			}
 
 			hash, size, err := FileHashAndSize(sourceDocPath)
@@ -457,8 +481,11 @@ func (ctx *ApiCtx) ReplaceDocumentFiles(docId string, sourceDocPaths []string, n
 				return err
 			}
 
-			fileEntry.Hash = hashStr
-			fileEntry.Size = size
+			replacements = append(replacements, replacement{fileEntry, hashStr, size})
+		}
+		for _, r := range replacements {
+			r.entry.Hash = r.hash
+			r.entry.Size = r.size
 		}
 
 		if err := doc.Rehash(); err != nil {
