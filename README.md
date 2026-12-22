@@ -1,9 +1,12 @@
 # rMAPI
 
 This is a fork of [ddvk/rmapi](https://github.com/ddvk/rmapi). `main` is
-upstream's `master` plus the `page-list` branch, and is what the releases here
-are built from. `page-list` adds `put --content-only --page-list=<file.content>`,
-which replaces a document's page list in the same sync as its PDF.
+upstream's `master` plus these open pull requests, and is what the releases here
+are built from:
+
+- [#89](https://github.com/ddvk/rmapi/pull/89): fail when a sync never reaches the cloud, instead of printing OK
+- [#90](https://github.com/ddvk/rmapi/pull/90): `put --content-only --page-list`, which replaces a document's page list in the same sync as its PDF
+- [#91](https://github.com/ddvk/rmapi/pull/91): keep the local tree correct when a sync or refresh fails
 
 because the upstream project was archived, I'll keep maintaining it here
 
